@@ -1,0 +1,43 @@
+@font-face{font-family:Titular;src:url(../../app/resources/fonts/titular.ttf);font-weight:800}
+@font-face{font-family:Texto;src:url(../../app/resources/fonts/texto.ttf);font-weight:400}
+@font-face{font-family:Texto;src:url(../../app/resources/fonts/fuerte.ttf);font-weight:700}
+*{box-sizing:border-box;margin:0}
+body{width:1920px;height:1080px;overflow:hidden;background:#bf2508;color:#251815;font:400 34px/1.45 Texto,"Microsoft YaHei",sans-serif}
+section{position:absolute;inset:0;display:none;overflow:hidden}
+h1,h2{font-family:Titular,"Microsoft YaHei",sans-serif;font-weight:800;letter-spacing:-.025em;line-height:1.04}
+:lang(zh) h1,:lang(zh) h2{letter-spacing:0;line-height:1.2}
+h1{font-size:170px}h2{font-size:84px}
+.pal{display:inline-block;overflow:hidden;padding:.06em .05em .2em;margin:-.06em -.05em -.2em;vertical-align:top}
+.pal>i{display:inline-block;font-style:normal}
+.acento{color:#bf2508}
+.alas{position:absolute}.alas svg{display:block;width:100%;overflow:visible}
+#a1{left:150px;top:190px;width:300px}
+#lemaT{position:absolute;left:150px;top:500px;white-space:nowrap}
+:lang(en) #lemaT{font-size:160px}
+#hoja{position:absolute;left:50%;top:130px;width:1320px;height:420px;padding:56px 64px;border-radius:36px;background:#fff;border:2px solid #e9e5e4;box-shadow:0 40px 90px -40px rgba(74,15,42,.28)}
+#hoja small{font-size:28px;color:#60514e}
+#escrito{margin-top:22px;font-size:62px;line-height:1.28}
+#escrito u{display:inline-block;width:4px;height:60px;margin-left:8px;background:#bf2508;vertical-align:-10px}
+#tarjeta{position:absolute;left:50%;bottom:110px;transform-origin:50% 100%;border-radius:20px;background:#251815;border:1px solid #4c3d3a;color:#f5f2f2;overflow:hidden}
+#oido{position:absolute;left:50%;top:11px;width:358px;margin-left:-179px;font-size:15px;line-height:20px;color:#aa9f9c}
+#oido span{color:#f5f2f2}#oido u{display:inline-block;width:2px;height:15px;margin-left:2px;background:#f9674d;vertical-align:-2px}
+#fila{position:absolute;left:0;right:0;bottom:0;height:40px}
+#fila>*{position:absolute;top:50%;transform:translateY(-50%)}
+#punto{left:17px;width:7px;height:7px;border-radius:50%;background:#f9674d}
+#barras{left:50%;transform:translate(-50%,-50%)!important;display:flex;gap:3.2px;align-items:center;height:18px}
+#barras b{width:3.6px;border-radius:2px;background:#f9674d}
+#reloj{right:37px;font-size:12px;font-style:normal;color:#aa9f9c}
+#fila svg{right:15px;width:9px;stroke:#aa9f9c;stroke-width:1.5;fill:none;stroke-linecap:round}
+#ya{position:absolute;left:0;right:0;bottom:170px;text-align:center}
+#cifra{position:absolute;left:150px;top:150px;font-size:430px;letter-spacing:-.05em;line-height:1;white-space:nowrap}
+#numP{position:absolute;left:170px;top:640px;font-size:78px;line-height:1.12}
+#nota{position:absolute;left:170px;bottom:100px;font-size:28px;color:#e7bac9}
+#localT{position:absolute;left:130px;top:330px;font-size:132px;white-space:nowrap}
+#localP{position:absolute;left:136px;top:640px;font-size:38px;color:#60514e}
+#pila{position:absolute;left:1000px;top:200px;width:816px;height:680px}
+#pila img{position:absolute;inset:0;width:100%;border-radius:26px;box-shadow:0 50px 100px -36px rgba(74,15,42,.45),0 0 0 2px #e9e5e4;transform-origin:20% 100%}
+#a2{left:300px;top:330px;width:330px}
+#nombre{position:absolute;left:690px;top:300px;font-size:270px;line-height:1;overflow:hidden;padding:0 20px 60px 0}#nombre span{display:inline-block}
+#finT{position:absolute;left:700px;top:620px;font-size:60px}
+#url{position:absolute;left:700px;top:706px;font-size:44px}
+#escrito u{margin-right:-12px}html[lang=zh] #localP{margin-top:24px}

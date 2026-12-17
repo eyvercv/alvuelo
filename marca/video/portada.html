@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Alvuelo</title><link rel="stylesheet" href="pelicula.css"><style>
+#portada{position:absolute;inset:0;background:#bf2508;overflow:hidden}
+#portada>img{position:absolute;left:50%;top:78px;height:860px;transform:translateX(-50%);border-radius:26px;box-shadow:0 40px 110px #4a0f2a88}
+#card{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);width:880px;height:206px;box-sizing:border-box;border-radius:36px;background:#251815;color:#fff;padding:34px 42px;font-size:36px;box-shadow:0 30px 80px #250c0899}
+#card p{margin:0}#card p b{font-weight:400;opacity:.6}#card div{position:absolute;left:42px;right:42px;bottom:30px;display:flex;justify-content:space-between;align-items:center}
+#card i{width:18px;height:18px;border-radius:9px;background:#f9674d}#card span{display:flex;gap:7px;align-items:center}#card s{width:8px;border-radius:4px;background:#f9674d}
+#card em{font-style:normal;opacity:.7;font-size:28px}
+body.og #portada>img{left:1790px;top:120px;height:1100px}body.og #card{display:none}
+#og{display:none}body.og #og{display:block;position:absolute;left:96px;top:250px;color:#fff}#og svg{width:150px}#og h1{font-family:;font-weight:800;font-size:104px;line-height:1.04;margin:44px 0 30px;letter-spacing:-.01em}#og p{font-size:40px;margin:0}
+</style></head><body><script>
+const q=new URLSearchParams(location.search),L=document.documentElement.lang=q.get('lang')||'es',og=L==='og'; if(og){document.body.className='og'}
+const t={es:['El jueves llevo los planos a las','diez. ¿Comemos'],en:['I’ll bring the plans on Thursday at','ten. Lunch'],zh:['我周四十点带图纸过去，','中午一起']}[og?'en':L];
+document.body.insertAdjacentHTML('beforeend',`<div id="portada"><img src="cap/historial-${og?'en':L}.png"><div id="card"><p>${t[0]} <b>${t[1]}</b></p><div><i></i><span>${[14,26,18,40,52,34,46,22,12].map(h=>`<s style="height:${h}px"></s>`).join('')}</span><em>0:03</em></div></div><div id="og"><svg viewBox="4 16 92 64" fill="#fff"><path d="M4 46L38 46C38 64.778 22.778 80 4 80Z"/><path d="M42 16L96 16C96 45.823 71.823 70 42 70Z"/></svg><h1>You speak and<br>it’s already<br>written.</h1><p>Voice dictation for Windows</p></div></div>`);
+window.DUR=1;window.render=()=>{};window.listo=Promise.all([document.fonts.ready,...[...document.images].map(i=>i.decode())]);
+</script></body></html>
