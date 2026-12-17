@@ -369,10 +369,13 @@ impl Setup {
             ui.label(RichText::new(words.remove_title).font(theme::title(28.0)));
             ui.label(RichText::new(words.remove_about).font(theme::font(15.0)).color(p.muted));
             ui.add_space(18.0);
-            widgets::row(ui, words.remove_data, "", |ui| {
-                if widgets::toggle(ui, self.with_data, words.remove_data).clicked() {
-                    self.with_data = !self.with_data;
-                }
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(words.remove_data).font(theme::bold(14.0)));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if widgets::toggle(ui, self.with_data, words.remove_data).clicked() {
+                        self.with_data = !self.with_data;
+                    }
+                });
             });
             ui.add_space(10.0);
             ui.label(RichText::new(words.remove_models).font(theme::font(12.5)).color(p.muted));
