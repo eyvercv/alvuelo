@@ -5,7 +5,7 @@
 <p align="center">
   <b>You speak and it’s already written.</b><br>
   <i>Voice dictation for Windows. Press a key, speak, and the text lands wherever your cursor is. It all happens on your computer.</i><br>
-  <sub>Version 1.0.0 · <a href="https://github.com/eyvercv/alvuelo/releases/latest/download/alvuelo-setup.exe">Download</a> · <a href="https://eyver.my/alvuelo/">Web</a> · <a href="https://github.com/eyvercv/alvuelo">Star it</a></sub>
+  <sub>Version 1.1.0 · <a href="https://github.com/eyvercv/alvuelo/releases/latest/download/alvuelo-setup.exe">Download</a> · <a href="https://eyver.my/alvuelo/">Web</a> · <a href="https://github.com/eyvercv/alvuelo">Star it</a></sub>
 </p>
 
 <p align="center">
@@ -39,7 +39,8 @@ Measured on 17 December 2026 on a laptop with an Intel Core i5-1035G1, 32 GB of 
 ### Use
 
 - **Dictate**: `Ctrl + Space`. Hold it while you speak, or tap once to start and again to stop. `Esc` cancels.
-- **On screen**: a pill shows that the microphone is open. With a live model it opens up and shows the text as you speak.
+- **On screen** the border reacts to your voice. In **Advanced → Overlay → Live**, provisional words appear in red and change color when confirmed. A check marks a successful paste.
+- **Parakeet Ultra** offers local previews at intervals of at least 1.5 seconds of speech with long-form chunking enabled. It shows up to six recent seconds and suspends slow previews for the rest of the take. The final result uses the full recording.
 - **History**: keeps text and audio so you can copy, play or transcribe again. It can be limited or cleared automatically.
 - **Files**: drop an audio file on the window to transcribe it.
 - **Your words**: add names and terms so they are spelled correctly. It can also remove filler words.
@@ -98,7 +99,7 @@ alvuelo.exe --help                       everything else
 | Tray, shortcuts and start with Windows | Tauri, used only as a host |
 | Transcription | ggml on the processor or, through Vulkan, on the graphics card |
 | Installer | Rust and egui, per user and without administrator rights; it also updates and uninstalls |
-| Tests | `cargo test --workspace` |
+| Tests | `cargo pruebas` |
 
 | Folder | Contents |
 | --- | --- |
@@ -113,8 +114,11 @@ alvuelo.exe --help                       everything else
 
 You need Rust, the Visual Studio 2022 Build Tools, CMake and the [Vulkan SDK](https://vulkan.lunarg.com/), with `VULKAN_SDK` in the environment and its `Lib` folder in `LIB`. To bundle the Visual C++ libraries in the installer, point `ALVUELO_VC_REDIST_DIRS` at their folders.
 
+Keep the same Cargo target directory on an SSD for repeat builds. All three commands share the incremental `rapido` profile. The first build still compiles C++ and Vulkan. For LTO, run `bash herramientas/empaquetar.sh release`.
+
 ```
-cargo test --workspace
+cargo rapido
+cargo pruebas
 bash herramientas/empaquetar.sh     # writes dist/alvuelo-setup.exe
 ```
 

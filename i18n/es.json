@@ -511,7 +511,7 @@
       "overlay": {
         "style": {
           "title": "Superposición",
-          "description": "Elige la superposición de grabación: Ninguna la oculta, Minimalista muestra una píldora compacta, En vivo muestra la transcripción en tiempo real mientras hablas (solo modelos compatibles con streaming — busca la insignia Streaming en el selector de modelos). En Linux se recomienda 'Ninguna'.",
+          "description": "Ninguna oculta la tarjeta. Minimalista muestra el nivel de voz. En vivo añade texto con modelos de streaming y con Parakeet Ultra si activas División de audio largo.",
           "options": {
             "none": "Ninguna",
             "minimal": "Minimalista",
@@ -982,6 +982,7 @@
     }
   },
   "overlay": {
+    "listening": "Escuchando…",
     "transcribing": "Transcribiendo...",
     "processing": "Procesando...",
     "loadingModel": "Cargando modelo..."

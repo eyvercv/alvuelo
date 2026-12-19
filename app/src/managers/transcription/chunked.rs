@@ -1,13 +1,14 @@
 //! Long-form chunked decoding, shared by a live recording and a batch clip:
 //! both cut the same audio at the same pauses and decode it the same way.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use log::info;
 use transcribe_cpp::Transcript;
 
-use super::{RunSetup, TranscriptionManager};
+use super::{emit_stream_text, RunSetup, TranscriptionManager};
 use crate::audio_toolkit::chunking::Chunker;
+use crate::audio_toolkit::constants::WHISPER_SAMPLE_RATE;
 use crate::engine_supervisor::{CancelMark, EngineError, LoadedInfo};
 use crate::language_detection::Plan;
 use crate::managers::audio::create_detector;
@@ -54,9 +55,71 @@ pub(super) struct ChunkedDecode<'a> {
     /// The first run that failed or was cancelled; nothing more is decoded
     /// after it.
     failure: Option<EngineError>,
+    preview: Option<Preview>,
+}
+
+const RATE: usize = WHISPER_SAMPLE_RATE as usize;
+const PREVIEW_STEP: usize = RATE * 3 / 2;
+
+struct Preview {
+    next: usize,
+    after: Instant,
+    options: Option<transcribe_cpp::RunOptions>,
 }
 
 impl<'a> ChunkedDecode<'a> {
+    pub(super) fn enable_preview(&mut self) {
+        self.preview = Some(Preview {
+            next: PREVIEW_STEP,
+            after: Instant::now(),
+            options: None,
+        });
+    }
+
+    fn preview_recent(&mut self) {
+        let Some(preview) = self.preview.as_mut() else {
+            return;
+        };
+        let count = self.chunker.samples();
+        if count < preview.next || Instant::now() < preview.after || !self.tm.router.is_open() {
+            return;
+        }
+        preview.next = count + PREVIEW_STEP;
+        let audio = self.chunker.recent(6 * RATE);
+        if audio.len() < RATE || !audio.iter().any(|s| s.abs() > 0.003) {
+            return;
+        }
+        // Leave the final language decision and chunk boundaries untouched.
+        let options = preview.options.get_or_insert_with(|| match &self.setup {
+            ChunkSetup::Pending(p) => {
+                self.tm
+                    .setup_for(&p.info, &p.settings, &p.plan, audio)
+                    .run_options
+            }
+            ChunkSetup::Ready(setup) => setup.run_options.clone(),
+        });
+        let start = Instant::now();
+        let result = self
+            .tm
+            .run_batch(self.mark, audio.to_vec(), options, &self.model_id);
+        // Never queue catch-up previews on a slow machine or after key-up.
+        let elapsed = start.elapsed();
+        preview.after = Instant::now() + elapsed.max(Duration::from_millis(750));
+        if result.is_err() || elapsed > Duration::from_millis(1500) {
+            self.preview = None;
+        }
+        if let Ok(t) = result {
+            if self.tm.router.is_open() && !t.text.trim().is_empty() {
+                let prefix = if count > audio.len() { "… " } else { "" };
+                emit_stream_text(
+                    &self.tm.app_handle,
+                    "",
+                    &format!("{prefix}{}", t.text.trim()),
+                );
+            }
+        }
+    }
+
     pub(super) fn new(
         tm: &'a TranscriptionManager,
         mark: CancelMark,
@@ -74,6 +137,7 @@ impl<'a> ChunkedDecode<'a> {
             chunker: Chunker::new(Box::new(move || create_detector(backend, &app_handle))),
             transcripts: Vec::new(),
             failure: None,
+            preview: None,
         }
     }
 
@@ -114,6 +178,9 @@ impl<'a> ChunkedDecode<'a> {
         }
         let chunks = self.chunker.push(pcm);
         self.decode(chunks);
+        if self.failure.is_none() {
+            self.preview_recent();
+        }
     }
 
     /// Decodes what is left. Every chunk's transcript in order and the setup

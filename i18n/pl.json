@@ -982,6 +982,7 @@
     }
   },
   "overlay": {
+    "listening": "Słucham…",
     "transcribing": "Transkrypcja...",
     "processing": "Przetwarzanie...",
     "loadingModel": "Wczytywanie modelu..."

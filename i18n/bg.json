@@ -982,6 +982,7 @@
     }
   },
   "overlay": {
+    "listening": "Слушам…",
     "transcribing": "Транскрибиране...",
     "processing": "Обработка...",
     "loadingModel": "Зареждане на модела..."

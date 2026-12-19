@@ -982,6 +982,7 @@
     }
   },
   "overlay": {
+    "listening": "Hallgatás…",
     "transcribing": "Átírás...",
     "processing": "Feldolgozás...",
     "loadingModel": "Modell betöltése..."

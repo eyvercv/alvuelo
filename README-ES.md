@@ -5,7 +5,7 @@
 <p align="center">
   <b>Hablas y ya está escrito.</b><br>
   <i>Dictado por voz para Windows. Pulsas una tecla, hablas y el texto aparece donde tengas el cursor. Todo ocurre en tu equipo.</i><br>
-  <sub>Versión 1.0.0 · <a href="https://github.com/eyvercv/alvuelo/releases/latest/download/alvuelo-setup.exe">Descargar</a> · <a href="https://eyver.my/alvuelo/">Web</a> · <a href="https://github.com/eyvercv/alvuelo">Dar una estrella</a></sub>
+  <sub>Versión 1.1.0 · <a href="https://github.com/eyvercv/alvuelo/releases/latest/download/alvuelo-setup.exe">Descargar</a> · <a href="https://eyver.my/alvuelo/">Web</a> · <a href="https://github.com/eyvercv/alvuelo">Dar una estrella</a></sub>
 </p>
 
 <p align="center">
@@ -39,7 +39,8 @@ Medido el 17 de diciembre de 2026 en un portátil con Intel Core i5-1035G1, 32 G
 ### Usar
 
 - **Dictar**: `Ctrl + Espacio`. Mantén pulsado mientras hablas, o toca una vez para empezar y otra para terminar. `Esc` cancela.
-- **En pantalla**: una píldora muestra que el micrófono está abierto. Con un modelo en directo se abre y enseña el texto a medida que hablas.
+- **En pantalla** el borde reacciona a tu voz. En **Avanzado → Superposición → En vivo**, las palabras provisionales aparecen en rojo y cambian de color al confirmarse. La marca de verificación aparece cuando termina el pegado.
+- **Parakeet Ultra** ofrece avances locales cada 1,5 segundos de voz como mínimo con **División de audio largo** activada. Muestra hasta seis segundos recientes. Si el equipo tarda demasiado, suspende los avances hasta el próximo dictado. El texto final usa todo el audio.
 - **Historial**: guarda texto y audio para copiar, escuchar o transcribir otra vez. Se puede limitar o borrar solo.
 - **Archivos**: suelta un audio en la ventana y lo transcribe.
 - **Tus palabras**: añade nombres propios y términos para que los escriba bien. También puede quitar muletillas.
@@ -98,7 +99,7 @@ alvuelo.exe --help                      todo lo demás
 | Bandeja, atajos e inicio con Windows | Tauri, usado solo como anfitrión |
 | Transcripción | ggml en el procesador o, con Vulkan, en la tarjeta gráfica |
 | Instalador | Rust y egui, por usuario y sin permisos de administrador; también actualiza y desinstala |
-| Pruebas | `cargo test --workspace` |
+| Pruebas | `cargo pruebas` |
 
 | Carpeta | Qué hay |
 | --- | --- |
@@ -113,8 +114,11 @@ alvuelo.exe --help                      todo lo demás
 
 Necesita Rust, las Build Tools de Visual Studio 2022, CMake y el [SDK de Vulkan](https://vulkan.lunarg.com/), con `VULKAN_SDK` en el entorno y su carpeta `Lib` en `LIB`. Para que el instalador lleve las bibliotecas de Visual C++, `ALVUELO_VC_REDIST_DIRS` apunta a sus carpetas.
 
+Para iterar, usa el mismo directorio de Cargo en un SSD y conserva la caché. Los tres comandos comparten el perfil incremental `rapido`. La primera compilación aún incluye C++ y Vulkan. Para compilar con LTO, usa `bash herramientas/empaquetar.sh release`.
+
 ```
-cargo test --workspace
+cargo rapido
+cargo pruebas
 bash herramientas/empaquetar.sh     # deja dist/alvuelo-setup.exe
 ```
 

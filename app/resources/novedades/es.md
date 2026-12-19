@@ -1,8 +1,5 @@
-Hablas y ya está escrito.
+# Dictado en vivo
 
-# Primera versión
-
-- Toda la aplicación está hecha en Rust, sin navegador por dentro.
-- El texto se transcribe mientras hablas, así que al soltar el atajo ya casi está.
-- Bienvenida guiada, con una demostración y una prueba de verdad.
-- Instalador propio, paso a paso.
+- La tarjeta se abre al escuchar tu voz. El texto provisional se muestra en rojo y cambia al color normal al confirmarse.
+- Parakeet Ultra también muestra avances locales con la vista En vivo y la división de audio largo activadas. El resultado final usa la grabación completa.
+- La tarjeta sigue el volumen y se adapta a las animaciones de Windows. Esc cancela el dictado.

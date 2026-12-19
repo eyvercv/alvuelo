@@ -67,3 +67,21 @@ pub fn batch_decode(model: ModelTraits, long_form_chunking: bool) -> BatchDecode
         BatchDecode::Whole
     }
 }
+
+/// Only this batch model has been calibrated for periodic local previews.
+pub fn previews_audio(model: &str, chunking: bool) -> bool {
+    chunking && model.starts_with("handy-computer/parakeet-ultra-gguf/")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn periodic_previews_are_limited_to_parakeet_ultra_with_chunks() {
+        let id = "handy-computer/parakeet-ultra-gguf/parakeet-ultra-Q8_0.gguf";
+        assert!(previews_audio(id, true));
+        assert!(!previews_audio(id, false));
+        assert!(!previews_audio("other/parakeet-ultra-gguf/custom.gguf", true));
+    }
+}

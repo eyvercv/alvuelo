@@ -5,7 +5,7 @@
 <p align="center">
   <b>话音刚落，文字已成。</b><br>
   <i>Windows 语音听写工具。按下按键，开口说话，文字就出现在光标处。一切都在你的电脑上完成。</i><br>
-  <sub>版本 1.0.0 · <a href="https://github.com/eyvercv/alvuelo/releases/latest/download/alvuelo-setup.exe">下载</a> · <a href="https://eyver.my/alvuelo/">Web</a> · <a href="https://github.com/eyvercv/alvuelo">点个星标</a></sub>
+  <sub>版本 1.1.0 · <a href="https://github.com/eyvercv/alvuelo/releases/latest/download/alvuelo-setup.exe">下载</a> · <a href="https://eyver.my/alvuelo/">Web</a> · <a href="https://github.com/eyvercv/alvuelo">点个星标</a></sub>
 </p>
 
 <p align="center">
@@ -39,7 +39,8 @@ Alvuelo 可在任何 Windows 程序里把你的声音变成文字。它**边听�
 ### 使用
 
 - **听写**：`Ctrl + 空格`。按住说话，或轻按一次开始、再按一次结束。`Esc` 取消。
-- **屏幕提示**：小胶囊表示麦克风已打开。使用实时模型时，它会展开并显示你正在说的文字。
+- **屏幕提示**随音量变化。实时模式下，临时文字以红色显示，确认后恢复正常颜色。粘贴成功时会显示对勾。
+- **Parakeet Ultra** 开启长音频分段后，至少每隔 1.5 秒语音生成一次本地预览，显示最近最多 6 秒的内容。若处理过慢，本次听写将暂停预览。最终结果使用完整录音。
 - **历史记录**：保存文字和音频，可复制、播放或重新转写，也可限制数量或自动清除。
 - **文件**：把音频文件拖到窗口里即可转写。
 - **自定义词语**：添加人名和术语，让它写对。还可以去掉口头语。
@@ -98,14 +99,17 @@ alvuelo.exe --help                       其他选项
 | 托盘、快捷键、开机启动 | Tauri，仅作宿主 |
 | 转写 | ggml，使用处理器，或通过 Vulkan 使用显卡 |
 | 安装程序 | Rust 和 egui，按用户安装，无需管理员权限；也负责更新和卸载 |
-| 测试 | `cargo test --workspace` |
+| 测试 | `cargo pruebas` |
 
 ### 编译
 
 需要 Rust、Visual Studio 2022 Build Tools、CMake 和 [Vulkan SDK](https://vulkan.lunarg.com/)，环境变量 `VULKAN_SDK` 要设置好，并把它的 `Lib` 文件夹加入 `LIB`。若要在安装程序中附带 Visual C++ 库，请让 `ALVUELO_VC_REDIST_DIRS` 指向相应文件夹。
 
+在 SSD 上保留同一 Cargo 目标目录。以下三个命令共用增量编译配置 `rapido`。首次仍需编译 C++ 和 Vulkan。如需 LTO，请运行 `bash herramientas/empaquetar.sh release`。
+
 ```
-cargo test --workspace
+cargo rapido
+cargo pruebas
 bash herramientas/empaquetar.sh     # 生成 dist/alvuelo-setup.exe
 ```
 

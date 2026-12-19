@@ -8,14 +8,14 @@ use log::{debug, error, info};
 use transcribe_cpp::StreamOptions;
 
 use super::chunked::{ChunkSetup, ChunkedDecode, PendingSetup};
-use super::policy::LiveDecode;
+use super::policy::{previews_audio, LiveDecode};
 use super::{
     emit_stream_text, join_chunks, lock_perf, PreviewScript, RunOutcome, RunSetup,
     StreamFinalizeReply, StreamPerf, TranscriptionManager,
 };
 use crate::audio_toolkit::OutputLanguageEvidence;
 use crate::engine_supervisor::{EngineError, LoadedInfo, StreamHandle, StreamProgress};
-use crate::settings::{get_settings, AppSettings};
+use crate::settings::{get_settings, AppSettings, OverlayStyle};
 
 /// One recording's live decode.
 pub(super) struct LiveSession<'a> {
@@ -61,7 +61,9 @@ impl<'a> LiveSession<'a> {
             LiveDecode::Chunked => {
                 info!("Live long-form chunking started (model '{}')", model_id);
                 let backend = settings.vad_backend;
-                LiveDecoder::Chunked(Box::new(ChunkedDecode::new(
+                let preview = settings.overlay_style == OverlayStyle::Live
+                    && previews_audio(model_id, settings.long_form_chunking);
+                let mut chunks = ChunkedDecode::new(
                     tm,
                     tm.engine.cancel_mark(),
                     ChunkSetup::Pending(Box::new(PendingSetup {
@@ -71,7 +73,12 @@ impl<'a> LiveSession<'a> {
                     })),
                     model_id,
                     backend,
-                )))
+                );
+                if preview {
+                    tm.stream_active.store(true, Ordering::Release);
+                    chunks.enable_preview();
+                }
+                LiveDecoder::Chunked(Box::new(chunks))
             }
         };
         Some(Self { decoder })

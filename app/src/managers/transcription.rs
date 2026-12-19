@@ -259,8 +259,7 @@ pub struct TranscriptionManager {
     /// [`StreamRouter`]. Shared with the audio recorder so per-frame feeds skip
     /// Tauri state and the manager lock.
     router: Arc<StreamRouter>,
-    /// True only while a transcribe-cpp stream is actually in flight (set by
-    /// the worker once the stream begins). Used for overlay/UI decisions.
+    /// True while a native stream or a periodic preview owns the live card.
     stream_active: Arc<AtomicBool>,
     /// Streaming uses three independent flags: router open = frames should
     /// route, worker active = no second worker may start, stream active = UI
@@ -806,7 +805,7 @@ impl TranscriptionManager {
         Ok(())
     }
 
-    /// Whether a live streaming run is currently in flight.
+    /// Whether the live card should stay open while finalizing.
     pub fn is_streaming(&self) -> bool {
         self.stream_active.load(Ordering::Acquire)
     }

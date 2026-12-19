@@ -46,6 +46,7 @@ pub enum Msg {
     Ready,
     Levels(Vec<f32>),
     Text(StreamTextEvent),
+    Pasted(String),
     Phase(StreamPhaseEvent),
     /// Whether a model is loading.
     Model(bool),
@@ -105,7 +106,7 @@ const TEXT_MAX: f32 = 64.0;
 const OPEN_WIDTH: f32 = 392.0;
 /// Above the text (or below, for a top overlay), and beside it.
 const TEXT_PAD: (f32, f32) = (18.0, 12.0);
-const MORPH_MS: u64 = 460;
+const MORPH_MS: u64 = 200;
 /// Only call out a load in the Live preview once it has run this long.
 const SLOW_LOAD: Duration = Duration::from_millis(2000);
 
@@ -124,8 +125,8 @@ const LIGHT: Colors = Colors {
     surface: 0xffffff,
     border: 0xe9e5e4,
     text: 0x251815,
-    muted: 0x7d6f6d,
-    primary: 0xe23a1e,
+    muted: 0x716361,
+    primary: 0xbf2508,
     warning: 0x9a5b00,
     danger: 0xc22a33,
 };
@@ -251,7 +252,7 @@ impl Fonts {
             label.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
             let timer = format(w!("Alvuelo Texto"), DWRITE_FONT_STYLE_NORMAL, 12.0)?;
             timer.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
-            let speech = format(w!("Alvuelo Texto"), DWRITE_FONT_STYLE_ITALIC, 15.0)?;
+            let speech = format(w!("Alvuelo Texto"), DWRITE_FONT_STYLE_NORMAL, 16.0)?;
             speech.SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, 20.25, 15.5)?;
             Ok(Self {
                 factory: factory.clone(),
@@ -280,9 +281,18 @@ struct Speech {
     layout: IDWriteTextLayout,
     height: f32,
     caret: (f32, f32),
-    /// UTF-16 length of what won't change any more.
-    settled: u32,
-    total: u32,
+}
+
+// DirectWrite indexes UTF-16, while the recognizer can revise a partial word.
+fn stable_units(previous: &StreamTextEvent, next: &StreamTextEvent) -> u32 {
+    fn chars(e: &StreamTextEvent) -> impl Iterator<Item = char> + '_ {
+        e.committed.chars().chain(e.tentative.chars())
+    }
+    chars(previous)
+        .zip(chars(next))
+        .take_while(|(a, b)| a == b)
+        .map(|(c, _)| c.len_utf16() as u32)
+        .sum()
 }
 
 enum Input {
@@ -301,6 +311,9 @@ struct Overlay {
     target: ID2D1DCRenderTarget,
     brush: ID2D1SolidColorBrush,
     soft: ID2D1SolidColorBrush,
+    fresh: ID2D1SolidColorBrush,
+    reveal: Anim,
+    sweep: Option<ID2D1LinearGradientBrush>,
     fonts: Fonts,
     canvas: Option<Canvas>,
     colors: Colors,
@@ -322,13 +335,13 @@ struct Overlay {
     radius: Anim,
     /// Height of the text block.
     open: Anim,
-    scroll: f32,
+    scroll: Anim,
     pinned: bool,
 }
 
 impl Overlay {
     fn live(&self) -> bool {
-        matches!(self.state, "streaming" | "live_notice")
+        matches!(self.state, "streaming" | "live_notice" | "pasted")
     }
 
     fn notice_shown(&self) -> Option<&Notice> {
@@ -350,6 +363,7 @@ impl Overlay {
                 }
                 if starts {
                     self.ready = None;
+                    self.scroll.jump(0.0);
                     self.levels = [0.0; BARS];
                     self.set_text(StreamTextEvent {
                         committed: String::new(),
@@ -369,26 +383,38 @@ impl Overlay {
                     self.width.jump(width);
                     self.radius.jump(radius);
                     self.open.jump(open);
-                    if was_hidden {
+                    if !self.on_screen {
                         self.show.jump(0.0);
                     }
                 }
-                self.show.go(1.0, if self.live() { 300 } else { 200 });
+                self.show.go(1.0, 200);
             }
             Msg::Move(place) if place.live == self.place.live => self.place = place,
             Msg::Move(_) => {}
             Msg::Notice(notice) => self.notice = Some(notice),
             Msg::Hide => {
                 self.ready = None;
-                self.show.go(0.0, if self.live() { 240 } else { 200 });
+                self.show.go(0.0, if self.state == "pasted" { 320 } else { 180 });
             }
-            Msg::Ready => self.ready = Some(Instant::now()),
+            Msg::Ready => {
+                self.ready = Some(Instant::now());
+                if self.state == "streaming" && !self.has_text() {
+                    self.speech = self.lay_out_speech(0);
+                }
+            }
             Msg::Levels(levels) => {
                 for (bar, level) in self.levels.iter_mut().zip(levels) {
                     *bar = *bar * 0.7 + level * 0.3;
                 }
             }
-            Msg::Text(text) => self.set_text(text),
+            Msg::Text(text) if self.state == "streaming" && self.show.target() > 0.0 => {
+                self.set_text(text);
+            }
+            Msg::Pasted(committed) if self.state == "streaming" && self.working() => {
+                self.state = "pasted";
+                self.set_text(StreamTextEvent { committed, tentative: String::new() });
+            }
+            Msg::Text(_) | Msg::Pasted(_) => {}
             Msg::Phase(event) => {
                 self.phase = event.phase;
                 if let Some(kind) = event.kind {
@@ -406,12 +432,19 @@ impl Overlay {
         } else {
             LIGHT
         };
-        self.speech = self.lay_out_speech();
+        self.sweep = self.voice_gradient().ok();
+        self.speech = self.lay_out_speech(u32::MAX);
     }
 
     fn set_text(&mut self, text: StreamTextEvent) {
+        if self.text.committed == text.committed && self.text.tentative == text.tentative {
+            return;
+        }
+        let stable = stable_units(&self.text, &text);
         self.text = text;
-        self.speech = self.lay_out_speech();
+        self.speech = self.lay_out_speech(stable);
+        self.reveal.jump(0.0);
+        self.reveal.go(1.0, 180);
     }
 
     fn has_text(&self) -> bool {
@@ -425,7 +458,7 @@ impl Overlay {
         }
     }
 
-    /// What the panel says instead of speech: a slow load, or why a notice is up.
+    /// Listening, a slow load or a notice before the first words.
     fn stand_in(&self) -> Option<String> {
         if self.has_text() {
             return None;
@@ -434,23 +467,22 @@ impl Overlay {
             return self.notice_shown().and_then(|n| notice_text::text(n).1);
         }
         let slow = self.loading.is_some_and(|since| since.elapsed() >= SLOW_LOAD);
-        (slow && !self.working()).then(|| t("overlay.loadingModel").to_string())
+        if self.state != "streaming" || self.working() {
+            return None;
+        }
+        if slow {
+            return Some(t("overlay.loadingModel").to_string());
+        }
+        self.ready.map(|_| t("overlay.listening").to_string())
     }
 
-    fn lay_out_speech(&self) -> Option<Speech> {
+    fn lay_out_speech(&self, stable: u32) -> Option<Speech> {
         let (settled, text) = match self.stand_in() {
             Some(text) => (0, text),
-            None if self.has_text() => {
-                let committed = if self.text.committed.is_empty() {
-                    String::new()
-                } else {
-                    format!("{} ", self.text.committed)
-                };
-                (
-                    committed.encode_utf16().count() as u32,
-                    committed + &self.text.tentative,
-                )
-            }
+            None if self.has_text() => (
+                self.text.committed.encode_utf16().count() as u32,
+                format!("{}{}", self.text.committed, self.text.tentative),
+            ),
             None => return None,
         };
         let total = text.encode_utf16().count() as u32;
@@ -464,14 +496,23 @@ impl Overlay {
             if i18n::is_rtl() {
                 let _ = layout.SetReadingDirection(DWRITE_READING_DIRECTION_RIGHT_TO_LEFT);
             }
+            // Attach each effect once. Only brush opacity changes between frames.
+            let fresh = stable.max(settled).min(total);
+            for (brush, from, to) in [(&self.soft, settled, fresh), (&self.fresh, fresh, total)] {
+                if from < to {
+                    let effect: windows::core::IUnknown = brush.cast().ok()?;
+                    layout.SetDrawingEffect(&effect, DWRITE_TEXT_RANGE {
+                        startPosition: from,
+                        length: to - from,
+                    }).ok()?;
+                }
+            }
             let _ = layout.HitTestTextPosition(total, false, &mut x, &mut y, &mut hit);
         }
         Some(Speech {
             height: size_of_layout(&layout).1,
             layout,
             caret: (x, y),
-            settled,
-            total,
         })
     }
 
@@ -501,6 +542,11 @@ impl Overlay {
 
     /// Card width, radius and text height for what it shows now.
     fn shape(&self) -> (f32, f32, f32) {
+        if self.live() {
+            if let Some(speech) = &self.speech {
+                return (OPEN_WIDTH, 16.0, speech.height.min(TEXT_MAX) + TEXT_PAD.1);
+            }
+        }
         let limit = self.place.width as f32 / self.place.scale - 8.0;
         let closed = if self.notice_shown().is_some() {
             (self.label_width().ceil() + 49.0).min(limit)
@@ -515,12 +561,7 @@ impl Overlay {
         if !self.live() {
             return (closed, 24.0, 0.0);
         }
-        let open = self.speech.is_some()
-            || (self.load_shown && !self.working() && self.state == "streaming");
-        if open {
-            let text = self.speech.as_ref().map_or(20.25, |s| s.height);
-            (OPEN_WIDTH, 16.0, text.min(TEXT_MAX) + TEXT_PAD.1)
-        } else if self.working() {
+        if self.working() {
             (closed, 18.0, 0.0)
         } else {
             (closed, 24.0, 0.0)
@@ -528,28 +569,23 @@ impl Overlay {
     }
 
     fn step(&mut self) {
-        if self.state == "streaming" && !self.load_shown && self.stand_in().is_some() {
-            self.load_shown = true;
-            self.speech = self.lay_out_speech();
-        }
-        if self.speech.is_some() && !self.has_text() && self.stand_in().is_none() {
-            self.speech = None;
+        if self.state == "streaming" && !self.has_text() {
+            let slow = self.loading.is_some_and(|since| since.elapsed() >= SLOW_LOAD);
+            if self.load_shown != slow || (self.working() && self.speech.is_some()) {
+                self.load_shown = slow;
+                self.speech = self.lay_out_speech(0);
+            }
         }
         let (width, radius, open) = self.shape();
         self.width.go(width, MORPH_MS);
         self.radius.go(radius, MORPH_MS);
-        self.open.go(open, MORPH_MS);
+        self.open.go(open, if self.open.target() > 0.0 { 120 } else { MORPH_MS });
         let over = self.overflow();
         if self.pinned {
-            // Glide to the newest line instead of jumping a whole line.
-            let gap = over - self.scroll;
-            self.scroll = if gap.abs() < 0.5 || !animations_on() {
-                over
-            } else {
-                self.scroll + gap * 0.25
-            };
+            self.scroll.go(over, 150);
+        } else if self.scroll.target() > over {
+            self.scroll.jump(over);
         }
-        self.scroll = self.scroll.clamp(0.0, over);
     }
 
     fn overflow(&self) -> f32 {
@@ -578,8 +614,9 @@ impl Overlay {
                 super::repaint();
             }
             Input::Wheel(delta) => {
-                self.scroll = (self.scroll - delta * 40.0).clamp(0.0, self.overflow());
-                self.pinned = self.overflow() - self.scroll <= 16.0;
+                let y = (self.scroll.value() - delta * 40.0).clamp(0.0, self.overflow());
+                self.pinned = self.overflow() - y <= 16.0;
+                self.scroll.jump(y);
             }
             Input::Click(x, y) => {
                 let (x, y) = (x / self.place.scale, y / self.place.scale);
@@ -598,7 +635,7 @@ impl Overlay {
                 } else {
                     x > card.right - 38.0
                 };
-                if inside && y >= row && y <= row + ROW {
+                if self.state != "pasted" && inside && y >= row && y <= row + ROW {
                     let app = self.app.clone();
                     // Cancelling can wait for the engine; don't hold the window.
                     std::thread::spawn(move || crate::utils::cancel_current_operation(&app));
@@ -613,7 +650,11 @@ impl Overlay {
             self.canvas = Some(Canvas::new(size)?);
         }
         let dc = self.canvas.as_ref().map(|c| c.dc).unwrap_or_default();
-        let shown = self.show.value();
+        let mut shown = self.show.value();
+        if self.state == "pasted" {
+            // Keep the check visible during the fade without delaying the paste.
+            shown = shown.powf(0.25);
+        }
         unsafe {
             self.target.BindDC(
                 dc,
@@ -630,7 +671,7 @@ impl Overlay {
             let pop = if !self.live() {
                 1.0
             } else if self.show.target() > 0.5 {
-                0.92 + 0.08 * shown
+                0.95 + 0.05 * shown
             } else {
                 0.96 + 0.04 * shown
             };
@@ -715,6 +756,30 @@ impl Overlay {
         }
     }
 
+    fn peak(&self) -> f32 {
+        self.levels.iter().copied().fold(0.0, f32::max).min(1.0)
+    }
+
+    fn voice_gradient(&self) -> Result<ID2D1LinearGradientBrush> {
+        let stops = [0.0, 0.32, 0.5, 0.68, 1.0].map(|position| D2D1_GRADIENT_STOP {
+            position,
+            color: color(self.colors.primary, if position == 0.5 { 1.0 } else { 0.0 }),
+        });
+        unsafe {
+            let stops = self.target.CreateGradientStopCollection(
+                &stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_MIRROR,
+            )?;
+            self.target.CreateLinearGradientBrush(
+                &D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
+                    startPoint: Vector2::default(),
+                    endPoint: Vector2 { X: OPEN_WIDTH, Y: 0.0 },
+                },
+                None,
+                &stops,
+            )
+        }
+    }
+
     fn draw(&self, card: D2D_RECT_F) -> Result<()> {
         let c = self.colors;
         let radius = self.radius.value().min((card.bottom - card.top) / 2.0);
@@ -727,16 +792,24 @@ impl Overlay {
         );
         unsafe {
             self.brush.SetColor(&color(c.border, 1.0));
-            self.target.DrawRoundedRectangle(
-                &D2D1_ROUNDED_RECT {
-                    rect: edge,
-                    radiusX: radius - 0.5,
-                    radiusY: radius - 0.5,
-                },
-                &self.brush,
-                1.0,
-                None,
-            );
+            let outline = D2D1_ROUNDED_RECT {
+                rect: edge,
+                radiusX: radius - 0.5,
+                radiusY: radius - 0.5,
+            };
+            self.target.DrawRoundedRectangle(&outline, &self.brush, 1.0, None);
+            if self.state == "streaming" && self.ready.is_some() && !self.working() {
+                if let Some(sweep) = &self.sweep {
+                    let moving = animations_on();
+                    let level = self.peak();
+                    let phase = if moving { (self.born.elapsed().as_secs_f32() / 2.4) % 2.0 } else { 0.0 };
+                    let x = card.left + phase * OPEN_WIDTH;
+                    sweep.SetStartPoint(Vector2 { X: x, Y: card.top });
+                    sweep.SetEndPoint(Vector2 { X: x + OPEN_WIDTH, Y: card.top + 84.0 });
+                    sweep.SetOpacity(if moving { 0.36 + 0.64 * level } else { 0.45 });
+                    self.target.DrawRoundedRectangle(&outline, sweep, 1.75, None);
+                }
+            }
         }
         let row = if self.place.top {
             card.top
@@ -768,6 +841,7 @@ impl Overlay {
             seen.min(card.bottom - top),
         );
         let reading = self.state == "streaming" && !self.working();
+        let scroll = self.scroll.value();
         unsafe {
             self.target
                 .PushAxisAlignedClip(&clip, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
@@ -775,19 +849,13 @@ impl Overlay {
             if let Some(speech) = &self.speech {
                 caret = speech.caret;
                 self.brush.SetColor(&color(c.text, 1.0));
-                self.soft.SetColor(&color(c.muted, 1.0));
-                let soft: windows::core::IUnknown = self.soft.cast()?;
-                speech.layout.SetDrawingEffect(
-                    &soft,
-                    DWRITE_TEXT_RANGE {
-                        startPosition: speech.settled,
-                        length: speech.total - speech.settled,
-                    },
-                )?;
+                let ink = if self.has_text() { c.primary } else { c.muted };
+                self.soft.SetColor(&color(ink, 1.0));
+                self.fresh.SetColor(&color(ink, 0.38 + 0.62 * self.reveal.value()));
                 self.target.DrawTextLayout(
                     Vector2 {
                         X: left,
-                        Y: top - self.scroll,
+                        Y: top - scroll,
                     },
                     &speech.layout,
                     &self.brush,
@@ -795,15 +863,15 @@ impl Overlay {
                 );
             }
             let blink = self.born.elapsed().as_secs_f32() % 1.05 < 0.525 || !animations_on();
-            if reading && blink && (self.has_text() || self.speech.is_none()) {
+            if reading && self.has_text() && (blink || self.reveal.moving()) {
                 self.fill(
-                    rect(left + caret.0 + 1.0, top - self.scroll + caret.1 + 2.5, 2.0, 15.0),
+                    rect(left + caret.0 + 1.0, top - scroll + caret.1 + 2.5, 2.0, 15.0),
                     1.0,
                     c.primary,
                     1.0,
                 );
             }
-            if self.scroll > 0.5 {
+            if scroll > 0.5 {
                 // Older lines fade out under the top edge.
                 let stops = self.target.CreateGradientStopCollection(
                     &[
@@ -886,6 +954,14 @@ impl Overlay {
             return self.draw_text(self.label(), &self.fonts.label, (start(36.0), y), anchor, c.text);
         }
 
+        if self.state == "pasted" {
+            dot(middle, 10.0, c.primary, 1.0);
+            unsafe { self.brush.SetColor(&color(c.surface, 1.0)) };
+            self.line((middle - 4.5, y), (middle - 1.0, y + 3.5), 2.0);
+            self.line((middle - 1.5, y + 3.5), (middle + 5.0, y - 3.5), 2.0);
+            return Ok(());
+        }
+
         if self.working() {
             let (x, r) = (start(21.0), 5.5);
             let turn = clock / 0.7 * std::f32::consts::TAU;
@@ -907,7 +983,9 @@ impl Overlay {
             let ready = self.ready.is_some();
             let pulse = 0.5 + 0.5 * (clock / 1.9 * std::f32::consts::TAU).cos();
             if ready {
-                dot(start(20.0), 3.5 + 3.0 * (1.0 - pulse), c.primary, 0.22 * pulse);
+                let level = self.peak();
+                let halo = if animations_on() { 6.0 + 6.0 * level } else { 6.0 };
+                dot(start(20.0), halo, c.primary, 0.14 + 0.08 * pulse);
                 dot(start(20.0), 3.5, c.primary, 0.65 + 0.35 * pulse);
             } else {
                 dot(start(20.0), 3.5, c.muted, 0.6);
@@ -924,7 +1002,7 @@ impl Overlay {
                 };
                 self.fill(rect(left + i as f32 * 7.0, y - h / 2.0, 4.0, h), 2.0, rgb, alpha);
             }
-            if self.live() && self.open.target() > 0.0 {
+            if self.live() && self.open.value() > 16.0 {
                 let seconds = self.ready.map_or(0, |since| since.elapsed().as_secs());
                 let anchor = if rtl { 0.0 } else { 1.0 };
                 self.draw_text(
@@ -937,8 +1015,9 @@ impl Overlay {
             }
         }
 
-        unsafe { self.brush.SetColor(&color(c.muted, 1.0)) };
         let x = end(20.0);
+        dot(x, 11.0, c.muted, 0.10);
+        unsafe { self.brush.SetColor(&color(c.muted, 1.0)) };
         self.line((x - 4.0, y - 4.0), (x + 4.0, y + 4.0), 1.6);
         self.line((x + 4.0, y - 4.0), (x - 4.0, y + 4.0), 1.6);
         Ok(())
@@ -1014,12 +1093,16 @@ fn run(app: AppHandle, rx: mpsc::Receiver<Msg>) -> Result<()> {
         target.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
         let brush = target.CreateSolidColorBrush(&color(0, 1.0), None)?;
         let soft = target.CreateSolidColorBrush(&color(0, 1.0), None)?;
+        let fresh = target.CreateSolidColorBrush(&color(0, 1.0), None)?;
         let mut overlay = Overlay {
             app,
             hwnd,
             target,
             brush,
             soft,
+            fresh,
+            reveal: Anim::new(1.0),
+            sweep: None,
             fonts: Fonts::new()?,
             canvas: None,
             colors: LIGHT,
@@ -1051,7 +1134,7 @@ fn run(app: AppHandle, rx: mpsc::Receiver<Msg>) -> Result<()> {
             width: Anim::new(172.0),
             radius: Anim::new(24.0),
             open: Anim::new(0.0),
-            scroll: 0.0,
+            scroll: Anim::new(0.0),
             pinned: true,
         };
         WINDOW.store(hwnd.0 as isize, Ordering::Release);
@@ -1094,5 +1177,23 @@ fn run(app: AppHandle, rx: mpsc::Receiver<Msg>) -> Result<()> {
                 let _ = WaitMessage();
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn revisions_only_reveal_changed_utf16_units() {
+        let text = |a: &str, b: &str| StreamTextEvent {
+            committed: a.into(),
+            tentative: b.into(),
+        };
+        let old = text("🪽", " café");
+        assert_eq!(stable_units(&old, &text("🪽 café", " y té")), 7);
+        assert_eq!(stable_units(&old, &text("🪽 ca", "sa")), 5);
+        assert_eq!(stable_units(&old, &text("", "🎧")), 0);
+        assert_eq!(stable_units(&text("你好", "。"), &text("你好。", "")), 3);
     }
 }

@@ -982,6 +982,7 @@
     }
   },
   "overlay": {
+    "listening": "Mendengarkan…",
     "transcribing": "Mentranskripsikan...",
     "processing": "Memproses...",
     "loadingModel": "Memuat model..."

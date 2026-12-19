@@ -1,8 +1,5 @@
-You talk and it's already written.
+# Live dictation
 
-# First version
-
-- The whole app is written in Rust, with no browser inside.
-- Text is transcribed while you talk, so it is almost done when you let go.
-- A guided welcome, with a demo and a real try-out.
-- Its own step-by-step installer.
+- The card opens as you speak. Draft words appear in red and switch to the normal text color when confirmed.
+- Parakeet Ultra now shows local previews with Live overlay and long-form chunking enabled. The final text uses the full recording.
+- The card responds to your voice and respects Windows animation settings. Press Esc to cancel.

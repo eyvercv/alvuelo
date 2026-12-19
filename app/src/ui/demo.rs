@@ -66,6 +66,7 @@ struct Moment {
     /// How far down the keys are, 0–1.
     keys: f32,
     listening: bool,
+    preview: f32,
     working: bool,
     /// How much of the text has arrived, 0–1.
     landed: f32,
@@ -93,6 +94,7 @@ fn moment(way: Way, now: f32) -> Moment {
         keys: pressed(b.press, b.release)
             .max(b.again.map_or(0.0, |(down, up)| pressed(down, up))),
         listening: now >= b.press && now < stop,
+        preview: between(now, b.press + 180.0, stop - b.press - 180.0),
         working: now >= stop && now < b.land,
         landed: ease_out(between(now, b.land, 320.0)),
         phrase: if now < b.press {
@@ -396,6 +398,20 @@ fn laptop(painter: &egui::Painter, scene: Scene, p: &Palette, way: Way, m: Momen
 
     // The recording pill.
     if m.listening || m.working {
+        if m.preview > 0.0 {
+            let count = (m.preview * text.chars().count() as f32).ceil() as usize;
+            let draft = text.chars().take(count).collect::<String>();
+            let color = if m.working { p.text } else { p.primary };
+            let words = painter.layout(draft, scene.font(11.0, false), color, scene.len(264.0));
+            let width = scene.len(288.0);
+            let height = words.rect.height() + scene.len(14.0);
+            let card = Rect::from_min_size(
+                scene.at(86.0, 215.0) - vec2(0.0, height),
+                vec2(width, height),
+            );
+            painter.rect(card, scene.len(9.0), p.surface, ink, StrokeKind::Inside);
+            painter.galley(card.min + vec2(12.0, 7.0) * scene.scale, words, color);
+        }
         let pill = scene.rect(192.0, 219.0, 76.0, 20.0);
         painter.rect_filled(pill, pill.height() / 2.0, Color32::from_rgb(0x1c, 0x10, 0x15));
         if m.listening {
@@ -636,6 +652,8 @@ mod tests {
         assert!(!start.focused && !start.listening && start.landed == 0.0);
         let talking = moment(Way::Hold, 3400.0);
         assert!(talking.focused && talking.listening && talking.keys > 0.9);
+        assert!((0.0..1.0).contains(&moment(Way::Hold, 3400.0).preview));
+        assert_eq!(moment(Way::Tap, 5400.0).preview, 1.0);
         assert_eq!(talking.phrase, 1);
         let tapped = moment(Way::Tap, 4000.0);
         assert!(tapped.listening && tapped.keys < 0.01);

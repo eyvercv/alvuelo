@@ -217,6 +217,11 @@ impl Chunker {
         self.len
     }
 
+    /// A read-only preview must never move the cut or consume final audio.
+    pub(crate) fn recent(&self, limit: usize) -> &[f32] {
+        &self.pending[self.pending.len().saturating_sub(limit)..]
+    }
+
     /// Adds audio. Returns the chunks whose cuts this made certain, in order.
     /// A whole clip pushed at once is moved in, not copied.
     pub fn push(&mut self, pcm: impl Into<Vec<f32>>) -> Vec<Vec<f32>> {
@@ -527,6 +532,16 @@ mod tests {
 
     fn chunker() -> (Chunker, Counts) {
         scripted(None)
+    }
+
+    #[test]
+    fn preview_reads_only_the_tail_and_preserves_the_final_clip() {
+        let (mut c, _) = chunker();
+        c.push(vec![0.1, 0.2, 0.3]);
+        assert_eq!(c.recent(2), &[0.2, 0.3]);
+        assert_eq!(c.recent(10), &[0.1, 0.2, 0.3]);
+        c.push(vec![0.4]);
+        assert_eq!(c.finish(), vec![vec![0.1, 0.2, 0.3, 0.4]]);
     }
 
     /// Audio whose every frame holds its own probability.

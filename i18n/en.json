@@ -511,7 +511,7 @@
       "overlay": {
         "style": {
           "title": "Overlay",
-          "description": "Choose the recording overlay: None hides it, Minimal shows a compact pill, Live shows transcription in real time as you speak (streaming-capable models only — look for the Streaming badge in the model picker). On Linux 'None' is recommended.",
+          "description": "None hides the card. Minimal shows voice levels. Live adds text for streaming models and for Parakeet Ultra with long-form chunking enabled.",
           "options": {
             "none": "None",
             "minimal": "Minimal",
@@ -982,6 +982,7 @@
     }
   },
   "overlay": {
+    "listening": "Listening…",
     "transcribing": "Transcribing...",
     "processing": "Processing...",
     "loadingModel": "Loading model..."

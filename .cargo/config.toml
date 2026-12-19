@@ -1,0 +1,3 @@
+[alias]
+rapido = "build --locked --profile rapido -p alvuelo"
+pruebas = "test --locked --profile rapido --workspace"

@@ -15,3 +15,12 @@ lto = false
 codegen-units = 16
 incremental = true
 strip = false
+
+# Keep the native recognizer and dependencies fully optimized. Spend less
+# time optimizing the UI and installer on every edit.
+[profile.rapido.package.alvuelo]
+opt-level = 0
+codegen-units = 128
+
+[profile.rapido.package.alvuelo-setup]
+opt-level = 1

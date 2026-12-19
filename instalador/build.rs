@@ -15,7 +15,7 @@ fn add(zip: &mut zip::ZipWriter<std::fs::File>, root: &Path, folder: &Path) {
             continue;
         }
         let name = path.strip_prefix(root).unwrap().to_str().unwrap();
-        let options = zip::write::SimpleFileOptions::default().compression_level(Some(9));
+        let options = zip::write::SimpleFileOptions::default().compression_level(Some(6));
         zip.start_file(name.replace('\\', "/"), options).unwrap();
         zip.write_all(&std::fs::read(&path).unwrap()).unwrap();
         println!("cargo:rerun-if-changed={}", path.display());

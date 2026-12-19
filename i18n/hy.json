@@ -982,6 +982,7 @@
     }
   },
   "overlay": {
+    "listening": "Լսում եմ…",
     "transcribing": "Տառադարձվում է…",
     "processing": "Մշակվում է…",
     "loadingModel": "Բեռնվում է մոդելը…"
