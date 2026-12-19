@@ -5,7 +5,7 @@
 <p align="center">
   <b>You speak and it’s already written.</b><br>
   <i>Voice dictation for Windows. Press a key, speak, and the text lands wherever your cursor is. It all happens on your computer.</i><br>
-  <sub>Version 1.1.0 · <a href="https://github.com/eyvercv/alvuelo/releases/latest/download/alvuelo-setup.exe">Download</a> · <a href="https://eyver.my/alvuelo/">Web</a> · <a href="https://github.com/eyvercv/alvuelo">Star it</a></sub>
+  <sub>Version 1.2.0 · <a href="https://github.com/eyvercv/alvuelo/releases/latest/download/alvuelo-setup.exe">Download</a> · <a href="https://eyver.my/alvuelo/">Web</a> · <a href="https://github.com/eyvercv/alvuelo">Star it</a></sub>
 </p>
 
 <p align="center">
@@ -40,7 +40,8 @@ Measured on 17 December 2026 on a laptop with an Intel Core i5-1035G1, 32 GB of 
 
 - **Dictate**: `Ctrl + Space`. Hold it while you speak, or tap once to start and again to stop. `Esc` cancels.
 - **On screen** the border reacts to your voice. In **Advanced → Overlay → Live**, provisional words appear in red and change color when confirmed. A check marks a successful paste.
-- **Parakeet Ultra** offers local previews at intervals of at least 1.5 seconds of speech with long-form chunking enabled. It shows up to six recent seconds and suspends slow previews for the rest of the take. The final result uses the full recording.
+- **Nemotron Streaming 3.5** shows words while you speak. Live view prepares the model on launch unless you unload it immediately. To measure latency on a mono 16 kHz 16-bit WAV, run `alvuelo.exe --transcribe-file voice.wav --live --json`. The time to first text includes leading silence and excludes model loading.
+- **Parakeet Ultra** offers periodic previews in Live view with long-form chunking enabled. It uses up to four recent seconds and adapts the update rate to the processing time. The final text uses the entire recording.
 - **History**: keeps text and audio so you can copy, play or transcribe again. It can be limited or cleared automatically.
 - **Files**: drop an audio file on the window to transcribe it.
 - **Your words**: add names and terms so they are spelled correctly. It can also remove filler words.

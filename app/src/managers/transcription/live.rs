@@ -5,7 +5,18 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
 use log::{debug, error, info};
-use transcribe_cpp::StreamOptions;
+use transcribe_cpp::{ParakeetStreamOptions, StreamExtension, StreamOptions};
+
+fn stream_options(variant: &str) -> StreamOptions {
+    let mut options = StreamOptions::default();
+    if variant == "nemotron-3.5-asr-streaming-0.6b" {
+        // This variant supports 13, 6, 3 or 0 frames of lookahead (80 ms each).
+        options.family = Some(StreamExtension::ParakeetStream(ParakeetStreamOptions {
+            att_context_right: Some(3),
+        }));
+    }
+    options
+}
 
 use super::chunked::{ChunkSetup, ChunkedDecode, PendingSetup};
 use super::policy::{previews_audio, LiveDecode};
@@ -17,6 +28,17 @@ use crate::audio_toolkit::OutputLanguageEvidence;
 use crate::engine_supervisor::{EngineError, LoadedInfo, StreamHandle, StreamProgress};
 use crate::settings::{get_settings, AppSettings, OverlayStyle};
 
+#[test]
+fn only_the_calibrated_stream_uses_short_lookahead() {
+    assert_eq!(stream_options("tdt-0.6b-ultra"), StreamOptions::default());
+    assert!(matches!(
+        stream_options("nemotron-3.5-asr-streaming-0.6b").family,
+        Some(StreamExtension::ParakeetStream(ParakeetStreamOptions {
+            att_context_right: Some(3)
+        }))
+    ));
+}
+
 /// One recording's live decode.
 pub(super) struct LiveSession<'a> {
     decoder: LiveDecoder<'a>,
@@ -27,6 +49,8 @@ enum LiveDecoder<'a> {
     Stream(StreamSession<'a>, Box<RunSetup>),
     /// Its setup is resolved by its first chunk.
     Chunked(Box<ChunkedDecode<'a>>),
+    /// A rolling preview for models that decode long recordings whole.
+    Preview(Box<ChunkedDecode<'a>>),
 }
 
 /// A decoded text and the language the model detected in it, if any.
@@ -42,15 +66,16 @@ impl<'a> LiveSession<'a> {
         info: &LoadedInfo,
         model_id: &str,
     ) -> Option<Self> {
-        if mode == LiveDecode::None {
-            return None;
-        }
         // The same run setup as the batch path: task + language gated
         // against what the model actually advertises.
         let settings = get_settings(&tm.app_handle);
+        let preview = settings.overlay_style == OverlayStyle::Live
+            && previews_audio(model_id, settings.long_form_chunking);
+        if mode == LiveDecode::None && !preview {
+            return None;
+        }
         let plan = tm.language_plan(&settings, model_id, info);
         let decoder = match mode {
-            LiveDecode::None => unreachable!("returned above"),
             LiveDecode::Stream => {
                 // A stream's language is fixed before any audio, so it can't
                 // be detected; a detect plan falls back.
@@ -58,11 +83,9 @@ impl<'a> LiveSession<'a> {
                 let stream = StreamSession::begin(tm, info, &settings, &setup, model_id)?;
                 LiveDecoder::Stream(stream, Box::new(setup))
             }
-            LiveDecode::Chunked => {
-                info!("Live long-form chunking started (model '{}')", model_id);
+            LiveDecode::None | LiveDecode::Chunked => {
+                info!("Live decode: {:?}, preview={preview} (model '{model_id}')", mode);
                 let backend = settings.vad_backend;
-                let preview = settings.overlay_style == OverlayStyle::Live
-                    && previews_audio(model_id, settings.long_form_chunking);
                 let mut chunks = ChunkedDecode::new(
                     tm,
                     tm.engine.cancel_mark(),
@@ -78,7 +101,11 @@ impl<'a> LiveSession<'a> {
                     tm.stream_active.store(true, Ordering::Release);
                     chunks.enable_preview();
                 }
-                LiveDecoder::Chunked(Box::new(chunks))
+                if mode == LiveDecode::None {
+                    LiveDecoder::Preview(Box::new(chunks))
+                } else {
+                    LiveDecoder::Chunked(Box::new(chunks))
+                }
             }
         };
         Some(Self { decoder })
@@ -88,6 +115,7 @@ impl<'a> LiveSession<'a> {
         match &mut self.decoder {
             LiveDecoder::Stream(stream, _) => stream.feed(pcm),
             LiveDecoder::Chunked(chunks) => chunks.push(pcm),
+            LiveDecoder::Preview(chunks) => chunks.push_preview(pcm),
         }
     }
 
@@ -104,6 +132,7 @@ impl<'a> LiveSession<'a> {
                         model_detected_language,
                     }))
             }
+            LiveDecoder::Preview(_) => Ok(None),
             LiveDecoder::Chunked(chunks) => finish_chunks(*chunks, recorded_samples),
         }
     }
@@ -193,11 +222,9 @@ impl<'a> StreamSession<'a> {
         // Run the stream in the engine's worker process. Feeds are queued
         // without waiting; a crashed or hung worker makes finalize report no
         // result, and the caller falls back to batch transcription.
-        // StreamOptions::default() uses CommitPolicy::Auto and lets the
-        // family pick its own streaming strategy (no family-specific ext).
         let stream = match tm.engine.start_stream(
             setup.run_options.clone(),
-            StreamOptions::default(),
+            stream_options(&info.variant),
             on_progress,
         ) {
             Ok(stream) => stream,

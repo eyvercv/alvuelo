@@ -404,7 +404,8 @@ impl Overlay {
             }
             Msg::Levels(levels) => {
                 for (bar, level) in self.levels.iter_mut().zip(levels) {
-                    *bar = *bar * 0.7 + level * 0.3;
+                    let gain = if level > *bar { 0.72 } else { 0.25 };
+                    *bar += (level.clamp(0.0, 1.0) - *bar) * gain;
                 }
             }
             Msg::Text(text) if self.state == "streaming" && self.show.target() > 0.0 => {
@@ -444,7 +445,7 @@ impl Overlay {
         self.text = text;
         self.speech = self.lay_out_speech(stable);
         self.reveal.jump(0.0);
-        self.reveal.go(1.0, 180);
+        self.reveal.go(1.0, 115);
     }
 
     fn has_text(&self) -> bool {
@@ -761,9 +762,19 @@ impl Overlay {
     }
 
     fn voice_gradient(&self) -> Result<ID2D1LinearGradientBrush> {
-        let stops = [0.0, 0.32, 0.5, 0.68, 1.0].map(|position| D2D1_GRADIENT_STOP {
+        let accent = self.colors.primary;
+        let stops = [
+            (0.0, accent, 0.0),
+            (0.20, accent, 0.3),
+            (0.34, 0xff9861, 0.9),
+            (0.42, 0xfff5ec, 1.0),
+            (0.49, accent, 1.0),
+            (0.78, accent, 0.0),
+            (0.94, 0xffffff, 0.7),
+            (1.0, 0xffffff, 0.2),
+        ].map(|(position, rgb, alpha)| D2D1_GRADIENT_STOP {
             position,
-            color: color(self.colors.primary, if position == 0.5 { 1.0 } else { 0.0 }),
+            color: color(rgb, alpha),
         });
         unsafe {
             let stops = self.target.CreateGradientStopCollection(
@@ -783,7 +794,7 @@ impl Overlay {
     fn draw(&self, card: D2D_RECT_F) -> Result<()> {
         let c = self.colors;
         let radius = self.radius.value().min((card.bottom - card.top) / 2.0);
-        self.fill(card, radius, c.surface, 0.98);
+        self.fill(card, radius, c.surface, if self.live() { 0.88 } else { 0.96 });
         let edge = rect(
             card.left + 0.5,
             card.top + 0.5,
@@ -802,12 +813,23 @@ impl Overlay {
                 if let Some(sweep) = &self.sweep {
                     let moving = animations_on();
                     let level = self.peak();
-                    let phase = if moving { (self.born.elapsed().as_secs_f32() / 2.4) % 2.0 } else { 0.0 };
-                    let x = card.left + phase * OPEN_WIDTH;
+                    let phase = if moving { (self.born.elapsed().as_secs_f32() / 1.8) % 2.0 } else { 0.0 };
+                    let x = card.left + (phase - 0.36) * OPEN_WIDTH;
                     sweep.SetStartPoint(Vector2 { X: x, Y: card.top });
                     sweep.SetEndPoint(Vector2 { X: x + OPEN_WIDTH, Y: card.top + 84.0 });
-                    sweep.SetOpacity(if moving { 0.36 + 0.64 * level } else { 0.45 });
-                    self.target.DrawRoundedRectangle(&outline, sweep, 1.75, None);
+                    // Reuse the rim's brush for a softer reflection across the glass.
+                    sweep.SetOpacity(0.065 + 0.055 * level);
+                    self.target.FillRoundedRectangle(&outline, sweep);
+                    self.brush.SetColor(&color(0xffffff, 0.14));
+                    let inset = D2D1_ROUNDED_RECT {
+                        rect: rect(edge.left + 1.5, edge.top + 1.5,
+                            edge.right - edge.left - 3.0, edge.bottom - edge.top - 3.0),
+                        radiusX: radius - 2.0,
+                        radiusY: radius - 2.0,
+                    };
+                    self.target.DrawRoundedRectangle(&inset, &self.brush, 1.0, None);
+                    sweep.SetOpacity(if moving { 0.72 + 0.28 * level } else { 0.6 });
+                    self.target.DrawRoundedRectangle(&outline, sweep, 1.6, None);
                 }
             }
         }
@@ -984,7 +1006,8 @@ impl Overlay {
             let pulse = 0.5 + 0.5 * (clock / 1.9 * std::f32::consts::TAU).cos();
             if ready {
                 let level = self.peak();
-                let halo = if animations_on() { 6.0 + 6.0 * level } else { 6.0 };
+                let halo = if animations_on() { 6.0 + 5.0 * level + 2.0 * pulse } else { 6.0 };
+                dot(start(20.0), halo + 3.0, c.primary, 0.045 + 0.045 * level);
                 dot(start(20.0), halo, c.primary, 0.14 + 0.08 * pulse);
                 dot(start(20.0), 3.5, c.primary, 0.65 + 0.35 * pulse);
             } else {
@@ -993,14 +1016,21 @@ impl Overlay {
             let left = middle - (BARS as f32 * 7.0 - 3.0) / 2.0;
             for (i, level) in self.levels.iter().enumerate() {
                 let (h, rgb, alpha) = if ready {
-                    ((3.0 + level.max(0.0).powf(0.7) * 15.0).clamp(3.0, 18.0), c.primary, 1.0)
+                    let crest = (clock * 8.0 - i as f32 * 0.77).sin();
+                    let amplitude = level.max(0.0).sqrt();
+                    let h = 3.0 + amplitude * (18.0 + 3.0 * crest);
+                    (h, c.primary, 0.72 + 0.28 * amplitude)
                 } else {
                     // A pulse from the centre outwards until samples arrive.
                     let away = (i as f32 - (BARS / 2) as f32).abs() * 0.075;
                     let wave = ((clock - away) / 0.9 * std::f32::consts::TAU).sin().max(0.0);
                     (6.0, c.muted, 0.35 + 0.5 * wave)
                 };
-                self.fill(rect(left + i as f32 * 7.0, y - h / 2.0, 4.0, h), 2.0, rgb, alpha);
+                let x = left + i as f32 * 7.0;
+                if ready && self.live() {
+                    self.fill(rect(x - 1.5, y - h / 2.0 - 2.0, 7.0, h + 4.0), 3.5, rgb, 0.11);
+                }
+                self.fill(rect(x, y - h / 2.0, 4.0, h), 2.0, rgb, alpha);
             }
             if self.live() && self.open.value() > 16.0 {
                 let seconds = self.ready.map_or(0, |since| since.elapsed().as_secs());

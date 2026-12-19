@@ -1,5 +1,5 @@
-# Live dictation
+# As you speak
 
-- The card opens as you speak. Draft words appear in red and switch to the normal text color when confirmed.
-- Parakeet Ultra now shows local previews with Live overlay and long-form chunking enabled. The final text uses the full recording.
-- The card responds to your voice and respects Windows animation settings. Press Esc to cancel.
+- See words as you dictate with Nemotron Streaming. Live view warms up the model on launch.
+- Fixed a case where Parakeet Ultra stayed on “Listening”. Turn on long audio chunking for periodic previews.
+- The glass panel reflects the sound of your voice and highlights incoming words.

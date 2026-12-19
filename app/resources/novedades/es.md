@@ -1,5 +1,5 @@
-# Dictado en vivo
+# Mientras hablas
 
-- La tarjeta se abre al escuchar tu voz. El texto provisional se muestra en rojo y cambia al color normal al confirmarse.
-- Parakeet Ultra también muestra avances locales con la vista En vivo y la división de audio largo activadas. El resultado final usa la grabación completa.
-- La tarjeta sigue el volumen y se adapta a las animaciones de Windows. Esc cancela el dictado.
+- Con Nemotron Streaming verás el texto durante el dictado. En la vista En vivo, Alvuelo prepara el modelo al abrirse.
+- Corregimos un fallo que dejaba la tarjeta en «Escuchando» con Parakeet Ultra. Activa la división de audio largo para ver avances periódicos.
+- La tarjeta tiene reflejos de cristal, una onda que sigue tu voz y un cursor que señala las palabras nuevas.

@@ -5,7 +5,7 @@
 <p align="center">
   <b>Hablas y ya está escrito.</b><br>
   <i>Dictado por voz para Windows. Pulsas una tecla, hablas y el texto aparece donde tengas el cursor. Todo ocurre en tu equipo.</i><br>
-  <sub>Versión 1.1.0 · <a href="https://github.com/eyvercv/alvuelo/releases/latest/download/alvuelo-setup.exe">Descargar</a> · <a href="https://eyver.my/alvuelo/">Web</a> · <a href="https://github.com/eyvercv/alvuelo">Dar una estrella</a></sub>
+  <sub>Versión 1.2.0 · <a href="https://github.com/eyvercv/alvuelo/releases/latest/download/alvuelo-setup.exe">Descargar</a> · <a href="https://eyver.my/alvuelo/">Web</a> · <a href="https://github.com/eyvercv/alvuelo">Dar una estrella</a></sub>
 </p>
 
 <p align="center">
@@ -40,7 +40,8 @@ Medido el 17 de diciembre de 2026 en un portátil con Intel Core i5-1035G1, 32 G
 
 - **Dictar**: `Ctrl + Espacio`. Mantén pulsado mientras hablas, o toca una vez para empezar y otra para terminar. `Esc` cancela.
 - **En pantalla** el borde reacciona a tu voz. En **Avanzado → Superposición → En vivo**, las palabras provisionales aparecen en rojo y cambian de color al confirmarse. La marca de verificación aparece cuando termina el pegado.
-- **Parakeet Ultra** ofrece avances locales cada 1,5 segundos de voz como mínimo con **División de audio largo** activada. Muestra hasta seis segundos recientes. Si el equipo tarda demasiado, suspende los avances hasta el próximo dictado. El texto final usa todo el audio.
+- **Nemotron Streaming 3.5** muestra palabras mientras hablas. En la vista En vivo, Alvuelo prepara el modelo al abrirse salvo que hayas elegido liberarlo de la memoria de inmediato. Para medirlo con un WAV mono de 16 kHz y 16 bits, usa `alvuelo.exe --transcribe-file voz.wav --live --json`. El tiempo hasta el primer texto incluye el silencio inicial y excluye la carga del modelo.
+- **Parakeet Ultra** ofrece avances periódicos en la vista En vivo con **División de audio largo** activada. Usa hasta cuatro segundos recientes y ajusta la frecuencia según la carga. El texto final usa toda la grabación.
 - **Historial**: guarda texto y audio para copiar, escuchar o transcribir otra vez. Se puede limitar o borrar solo.
 - **Archivos**: suelta un audio en la ventana y lo transcribe.
 - **Tus palabras**: añade nombres propios y términos para que los escriba bien. También puede quitar muletillas.

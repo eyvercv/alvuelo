@@ -42,6 +42,10 @@ pub struct CliArgs {
     #[arg(short = 'f', long, value_name = "WAV")]
     pub transcribe_file: Option<PathBuf>,
 
+    /// Replay a WAV at recording speed and measure preview and key-up latency.
+    #[arg(long, requires = "transcribe_file", conflicts_with = "repeat")]
+    pub live: bool,
+
     /// Model id to load for --transcribe-file (default: the selected model).
     #[arg(long)]
     pub model: Option<String>,

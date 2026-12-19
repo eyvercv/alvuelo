@@ -324,8 +324,16 @@ fn load(
         },
     )
     .map_err(|e| format!("Failed to load model: {e}"))?;
+    let mut options = transcribe_cpp::SessionOptions::default();
+    if model.variant() == "nemotron-3.5-asr-streaming-0.6b"
+        && model.backend().eq_ignore_ascii_case("cpu")
+    {
+        // Smaller streaming blocks spend more time at thread barriers on SMT.
+        options.n_threads = std::thread::available_parallelism()
+            .map_or(3, |n| n.get().min(3) as i32);
+    }
     let session = model
-        .session()
+        .session_with(&options)
         .map_err(|e| format!("Failed to create session: {e}"))?;
     let bound = model.device().ok().map(|d| DeviceInfo::from_device(&d));
     let backend_name = model.backend();

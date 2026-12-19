@@ -59,7 +59,7 @@ pub(super) struct ChunkedDecode<'a> {
 }
 
 const RATE: usize = WHISPER_SAMPLE_RATE as usize;
-const PREVIEW_STEP: usize = RATE * 3 / 2;
+const PREVIEW_STEP: usize = RATE * 4 / 5;
 
 struct Preview {
     next: usize,
@@ -76,6 +76,12 @@ impl<'a> ChunkedDecode<'a> {
         });
     }
 
+    pub(super) fn push_preview(&mut self, pcm: Vec<f32>) {
+        // Discard completed chunks. Only the original recording is finalized.
+        self.chunker.push(pcm);
+        self.preview_recent();
+    }
+
     fn preview_recent(&mut self) {
         let Some(preview) = self.preview.as_mut() else {
             return;
@@ -85,8 +91,8 @@ impl<'a> ChunkedDecode<'a> {
             return;
         }
         preview.next = count + PREVIEW_STEP;
-        let audio = self.chunker.recent(6 * RATE);
-        if audio.len() < RATE || !audio.iter().any(|s| s.abs() > 0.003) {
+        let audio = self.chunker.recent(4 * RATE);
+        if audio.len() < PREVIEW_STEP || !audio.iter().any(|s| s.abs() > 0.003) {
             return;
         }
         // Leave the final language decision and chunk boundaries untouched.
@@ -104,8 +110,8 @@ impl<'a> ChunkedDecode<'a> {
             .run_batch(self.mark, audio.to_vec(), options, &self.model_id);
         // Never queue catch-up previews on a slow machine or after key-up.
         let elapsed = start.elapsed();
-        preview.after = Instant::now() + elapsed.max(Duration::from_millis(750));
-        if result.is_err() || elapsed > Duration::from_millis(1500) {
+        preview.after = Instant::now() + elapsed.max(Duration::from_millis(350));
+        if result.is_err() {
             self.preview = None;
         }
         if let Ok(t) = result {

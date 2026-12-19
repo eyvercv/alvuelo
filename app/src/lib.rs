@@ -518,6 +518,48 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
     let load_ms = load_start.elapsed().as_millis() as u64;
     let bound_backend = tm.current_backend();
 
+    if args.live {
+        use std::time::Duration;
+        let start = Instant::now();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let listener = app.listen("stream-text-event", move |e| {
+            if let Ok(t) = serde_json::from_str::<managers::transcription::StreamTextEvent>(e.payload()) {
+                let text = t.committed + &t.tentative;
+                if !text.trim().is_empty() {
+                    let _ = tx.send((start.elapsed().as_millis(), text));
+                }
+            }
+        });
+        tm.start_stream();
+        let router = tm.stream_router();
+        let mut sent = 0;
+        for frame in samples.chunks(512) {
+            sent += frame.len();
+            let due = Duration::from_secs_f64(sent as f64 / 16_000.0);
+            std::thread::sleep(due.saturating_sub(start.elapsed()));
+            router.feed(frame);
+        }
+        let released = Instant::now();
+        app.unlisten(listener);
+        let result = tm.transcribe_recording(samples);
+        let after_release_ms = released.elapsed().as_millis();
+        let mut previews: Vec<_> = rx.try_iter().collect();
+        previews.dedup_by(|a, b| a.1 == b.1);
+        match result {
+            Ok(out) if args.json => println!("{}", serde_json::json!({
+                "model": model_id, "bound_backend": bound_backend, "load_ms": load_ms,
+                "audio_secs": audio_secs, "first_text_ms": previews.first().map(|p| p.0),
+                "updates": previews.len(), "after_release_ms": after_release_ms, "text": out.text,
+            })),
+            Ok(out) => println!("{} updates, {} ms after release\n{}", previews.len(), after_release_ms, out.text),
+            Err(e) => {
+                eprintln!("error: live transcription failed: {e}");
+                return 1;
+            }
+        }
+        return 0;
+    }
+
     let runs = args.repeat.unwrap_or(1).max(1);
     let mut times_ms: Vec<u64> = Vec::new();
     let mut text = String::new();
@@ -807,6 +849,13 @@ pub fn run(cli_args: CliArgs) {
             app.manage(TranscriptionCoordinator::new(app_handle.clone()));
 
             initialize_core_logic(&app_handle);
+            if settings.overlay_style == settings::OverlayStyle::Live
+                && settings.model_unload_timeout != settings::ModelUnloadTimeout::Immediately
+                && app.state::<Arc<ModelManager>>().get_model_info(&settings.selected_model)
+                    .is_some_and(|m| m.supports_streaming && m.is_downloaded)
+            {
+                app.state::<Arc<TranscriptionManager>>().initiate_model_load(false);
+            }
 
             // Secure Input monitor (macOS): detects stuck secure input that
             // silently blocks keyed shortcuts, warns the user, and activates

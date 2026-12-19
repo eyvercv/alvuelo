@@ -5,7 +5,7 @@
 <p align="center">
   <b>话音刚落，文字已成。</b><br>
   <i>Windows 语音听写工具。按下按键，开口说话，文字就出现在光标处。一切都在你的电脑上完成。</i><br>
-  <sub>版本 1.1.0 · <a href="https://github.com/eyvercv/alvuelo/releases/latest/download/alvuelo-setup.exe">下载</a> · <a href="https://eyver.my/alvuelo/">Web</a> · <a href="https://github.com/eyvercv/alvuelo">点个星标</a></sub>
+  <sub>版本 1.2.0 · <a href="https://github.com/eyvercv/alvuelo/releases/latest/download/alvuelo-setup.exe">下载</a> · <a href="https://eyver.my/alvuelo/">Web</a> · <a href="https://github.com/eyvercv/alvuelo">点个星标</a></sub>
 </p>
 
 <p align="center">
@@ -40,7 +40,8 @@ Alvuelo 可在任何 Windows 程序里把你的声音变成文字。它**边听�
 
 - **听写**：`Ctrl + 空格`。按住说话，或轻按一次开始、再按一次结束。`Esc` 取消。
 - **屏幕提示**随音量变化。实时模式下，临时文字以红色显示，确认后恢复正常颜色。粘贴成功时会显示对勾。
-- **Parakeet Ultra** 开启长音频分段后，至少每隔 1.5 秒语音生成一次本地预览，显示最近最多 6 秒的内容。若处理过慢，本次听写将暂停预览。最终结果使用完整录音。
+- **Nemotron Streaming 3.5** 可在说话时显示文字。如果未选择立即卸载模型，实时视图将在启动时预加载模型。可用 `alvuelo.exe --transcribe-file voice.wav --live --json` 测量 16 kHz、16 位单声道 WAV 的延迟。首段文字的时间包含开头的静音，不包含模型加载时间。
+- **Parakeet Ultra** 在实时视图和长音频分段均开启时提供定期预览，显示最近最多 4 秒的内容，并根据处理时间调整更新频率。最终结果使用完整录音。
 - **历史记录**：保存文字和音频，可复制、播放或重新转写，也可限制数量或自动清除。
 - **文件**：把音频文件拖到窗口里即可转写。
 - **自定义词语**：添加人名和术语，让它写对。还可以去掉口头语。
